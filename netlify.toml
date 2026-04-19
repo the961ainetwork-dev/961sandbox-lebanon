@@ -1,0 +1,51 @@
+import React, { useState } from 'react';
+
+// HITL digital signature checkbox — directive requirement for every professional AI output.
+export default function HITLSignature({ value, onChange, role = 'Operator' }) {
+  const [name, setName] = useState(value?.name || '');
+  const [agree, setAgree] = useState(!!value?.agree);
+
+  const update = (next) => {
+    onChange?.(next);
+  };
+
+  return (
+    <div style={{
+      border: '1px dashed var(--copper-600)',
+      background: 'rgba(201, 112, 66, 0.04)',
+      padding: '1rem 1.2rem',
+      marginTop: '1rem',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.8rem' }}>
+        <span className="dot" style={{ color: 'var(--copper-500)' }}></span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--copper-300)' }}>
+          Human-in-the-Loop · Mandatory Sign-off
+        </span>
+      </div>
+      <p style={{ fontSize: '0.8rem', color: 'var(--ink-300)', marginBottom: '0.8rem' }}>
+        Every professional AI output requires a standardized {role} signature. This entry is written to the immutable audit ledger for NCEI / BDL review.
+      </p>
+
+      <label>Signatory Name ({role})</label>
+      <input
+        type="text"
+        value={name}
+        onChange={(e) => { setName(e.target.value); update({ name: e.target.value, agree }); }}
+        placeholder="Full legal name"
+        style={{ marginBottom: '0.8rem' }}
+      />
+
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.78rem', textTransform: 'none', letterSpacing: 'normal', color: 'var(--ink-200)', cursor: 'pointer', fontFamily: 'var(--font-body)', marginBottom: 0 }}>
+        <input
+          type="checkbox"
+          checked={agree}
+          onChange={(e) => { setAgree(e.target.checked); update({ name, agree: e.target.checked }); }}
+          style={{ width: 'auto', marginTop: '3px', accentColor: 'var(--copper-500)' }}
+        />
+        <span>
+          I accept responsibility for the agent's output as {role}, and confirm it was reviewed prior to execution. This sign-off is logged with timestamp and source IP for the BDL / NCEI audit trail.
+        </span>
+      </label>
+    </div>
+  );
+}

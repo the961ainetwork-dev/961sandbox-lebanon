@@ -1,0 +1,25 @@
+import React from 'react';
+
+// Abstract cedar / geometric mark — institutional, not literal
+export default function CedarMark({ size = 40, color = 'currentColor', style = {} }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 40 40"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={style}
+      aria-hidden="true"
+    >
+      {/* Stylized cedar triangle stack */}
+      <path d="M20 4 L28 14 L22 14 L22 16 L30 16 L24 24 L22 24 L22 26 L32 26 L20 38 L8 26 L18 26 L18 24 L16 24 L10 16 L18 16 L18 14 L12 14 Z"
+        stroke={color}
+        strokeWidth="1"
+        fill="none"
+      />
+      {/* Central spine */}
+      <line x1="20" y1="4" x2="20" y2="38" stroke={color} strokeWidth="0.5" opacity="0.6" />
+    </svg>
+  );
+}

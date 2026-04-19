@@ -1,0 +1,78 @@
+// ─────────────────────────────────────────────────────────────
+// Fresh Dollar Interoperability Hub · BDL Circulars 1 & 169
+// Endpoint: POST /api/fresh-dollar/tag
+// Shadow Correspondent Banking · automated Exit-Rights tagging
+// ─────────────────────────────────────────────────────────────
+
+import { ok, bad, preflight, parseBody, sha256, ledgerId, hex, nowISO } from './_lib.js';
+
+const APPROVED_CORRESPONDENTS = [
+  'BNY-MELLON-NY', 'JPM-NY', 'CITI-NY',
+  'HSBC-LDN', 'STANDARD-CHARTERED-LDN',
+  'NATIONAL-BANK-MTL', 'RBC-MTL',
+  'BNP-PAR', 'SOC-GEN-PAR',
+];
+
+export const handler = async (event) => {
+  if (event.httpMethod === 'OPTIONS') return preflight();
+  if (event.httpMethod !== 'POST')   return bad('POST required');
+
+  const { sender, amount, beneficiary, correspondent, purpose } = parseBody(event);
+  if (!sender || amount == null || !beneficiary || !correspondent) {
+    return bad('Required: sender, amount, beneficiary, correspondent');
+  }
+
+  const amt = Number(amount);
+  if (Number.isNaN(amt) || amt <= 0) return bad('Amount must be positive');
+
+  const corrApproved = APPROVED_CORRESPONDENTS.includes(correspondent);
+  const exitRightsTag = hex(16);
+  const entryId = ledgerId('FRD');
+
+  // Classification heuristic
+  const classification = amt >= 100_000 ? 'HNW-DIASPORA'
+                       : amt >= 25_000  ? 'ACCREDITED-DIASPORA'
+                       : 'RETAIL-DIASPORA';
+
+  // Risk envelope
+  const risk = {
+    score: amt >= 100_000 ? 'review' : 'standard',
+    triggers: [],
+  };
+  if (!corrApproved) risk.triggers.push('non-approved-correspondent');
+  if (amt >= 250_000) risk.triggers.push('large-inflow');
+
+  return ok({
+    ok: true,
+    regulatoryFramework: 'BDL Circulars 1 & 169',
+    inflow: {
+      sender,
+      beneficiary,
+      amountUSD: amt,
+      currency: 'USD-FRESH',
+      purpose: purpose || 'not-specified',
+    },
+    correspondent: {
+      name: correspondent,
+      approved: corrApproved,
+      shadowLedgerRef: sha256(`${correspondent}|${entryId}`),
+    },
+    exitRights: {
+      tag: exitRightsTag,
+      validity: 'PERPETUAL_WHILE_IN_SANDBOX',
+      repatriationGuaranteed: true,
+      conversionBlocked: 'LEGACY→FRESH only, never reverse',
+      certificateHash: sha256(`${exitRightsTag}|${amt}|${sender}`),
+    },
+    classification,
+    risk,
+    audit: {
+      entryId,
+      timestamp: nowISO(),
+      cloud: 'LB-SOVEREIGN-L-CLOUD',
+    },
+    nextStep: corrApproved
+      ? 'Inflow tagged · proceed to beneficiary crediting'
+      : 'HOLD · correspondent bank needs NCEI approval before release',
+  });
+};

@@ -1,0 +1,82 @@
+// ─────────────────────────────────────────────────────────────
+// Smart-Contracting Hub
+// Endpoint: POST /api/contracts/deploy
+// ─────────────────────────────────────────────────────────────
+
+import { ok, bad, preflight, parseBody, sha256, ledgerId, hex, nowISO } from './_lib.js';
+
+const TEMPLATES = {
+  'gig-services': {
+    name: 'Gig Services Agreement',
+    clauses: 7,
+    escrow: true,
+    milestones: 2,
+  },
+  'milestone-escrow': {
+    name: 'Milestone Escrow',
+    clauses: 5,
+    escrow: true,
+    milestones: 4,
+  },
+  'nda-bilingual': {
+    name: 'Bilingual NDA (EN/AR)',
+    clauses: 9,
+    escrow: false,
+    milestones: 0,
+  },
+  'equity-safe': {
+    name: 'Diaspora SAFE',
+    clauses: 11,
+    escrow: true,
+    milestones: 0,
+  },
+};
+
+export const handler = async (event) => {
+  if (event.httpMethod === 'OPTIONS') return preflight();
+  if (event.httpMethod !== 'POST')   return bad('POST required');
+
+  const { template, parties, value, governingLaw } = parseBody(event);
+  if (!template || !parties || value == null) return bad('Required: template, parties, value');
+
+  const tpl = TEMPLATES[template];
+  if (!tpl) return bad(`Unknown template: ${template}`);
+
+  const entryId = ledgerId('SC');
+  const contractAddress = hex(20);
+  const escrowAddress = tpl.escrow ? hex(20) : null;
+
+  // Dispute resolution fallback (directive: Lebanese arbitration)
+  const arbitrationVenue = {
+    LB:      'Beirut Bar Chamber of Arbitration',
+    'LB-Arb':'Beirut Bar Chamber of Arbitration',
+    QC:      'ICC Paris (fallback to Beirut Bar)',
+    NY:      'ICC NY (fallback to Beirut Bar)',
+  }[governingLaw || 'LB'];
+
+  return ok({
+    ok: true,
+    contractAddress,
+    template: { id: template, ...tpl },
+    parties,
+    valueUSDFresh: Number(value),
+    governingLaw: governingLaw || 'LB',
+    arbitration: {
+      primary: arbitrationVenue,
+      fallback: 'Beirut Bar Chamber of Arbitration',
+    },
+    escrow: tpl.escrow ? {
+      enabled: true,
+      address: escrowAddress,
+      settlementCurrency: 'USD-FRESH',
+      lockHash: sha256(`${contractAddress}|${value}`),
+    } : { enabled: false },
+    deployedAt: nowISO(),
+    status: 'DEPLOYED_SANDBOX',
+    binding: 'SANDBOX_ONLY — execution off-chain, legally effective only post-export with HITL',
+    audit: {
+      entryId,
+      cloud: 'LB-SOVEREIGN-L-CLOUD',
+    },
+  });
+};
